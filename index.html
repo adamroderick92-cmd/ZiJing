@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>字径 · Chinese Reading Practice</title>
+
+  <!-- Mobile Standalone Web App Meta Tags (iOS & Android Home Screen) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="字径 Reader" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#FAF8F4" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Editorial Chinese + Clean UI Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF8F4',
+            card: '#FFFFFF',
+            ink: '#1E293B',
+            muted: '#64748B',
+            subtle: '#94A3B8',
+            border: '#E7E5E0',
+            accent: '#C0392B',
+            'accent-soft': '#FDF2F0',
+            'accent-border': '#F5B7B1',
+            sage: '#ECFDF5',
+            'sage-ink': '#065F46',
+            'sage-border': '#A7F3D0'
+          },
+          fontFamily: {
+            serifSC: ['"Noto Serif SC"', '"Songti SC"', '"PingFang SC"', '"Microsoft YaHei"', 'serif'],
+            sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      background-color: #FAF8F4;
+      color: #1E293B;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .safe-top {
+      padding-top: max(0.75rem, var(--safe-top));
+    }
+
+    .safe-bottom-nav {
+      padding-bottom: max(0.5rem, var(--safe-bottom));
+    }
+
+    .main-pad-bottom {
+      padding-bottom: calc(6.5rem + var(--safe-bottom));
+    }
+
+    /* Story prose typography */
+    .story-prose {
+      font-family: "Noto Serif SC", "Songti SC", "PingFang SC", "Microsoft YaHei", serif;
+      line-height: 2.35;
+      letter-spacing: 0.03em;
+    }
+
+    /* Tappable word tokens */
+    .word-token {
+      display: inline;
+      padding: 3px 3px;
+      margin: 0 0.5px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+      position: relative;
+    }
+
+    .word-token:hover {
+      background-color: #F3EFE9;
+    }
+
+    .word-token.active-word {
+      background-color: #FDF2F0;
+      color: #C0392B;
+      box-shadow: 0 0 0 1.5px #C0392B;
+    }
+
+    /* Dashed underline for featured compounds when enabled */
+    .highlight-compounds-on .word-token.is-compound {
+      text-decoration: underline;
+      text-decoration-style: dashed;
+      text-decoration-color: rgba(192, 57, 43, 0.5);
+      text-decoration-thickness: 1.75px;
+      text-underline-offset: 6px;
+    }
+
+    /* Small vermilion dot on bookmarked words */
+    .word-token.is-bookmarked::after {
+      content: '';
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background-color: #C0392B;
+    }
+
+    /* Slide-up bottom sheet */
+    #word-sheet {
+      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+    }
+
+    #word-sheet.sheet-hidden {
+      transform: translateY(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Toast notification */
+    #toast {
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    #toast.toast-hidden {
+      transform: translate(-50%, -14px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-accent-soft selection:text-accent">
+
+  <!-- Global Toast Notification -->
+  <div
+    id="toast"
+    class="toast-hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] bg-ink text-paper text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg text-center"
+    role="status"
+    aria-live="polite"
+  >
+    Saved
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: LIBRARY                                                       -->
+  <!-- ===================================================================== -->
+  <section id="view-library" class="app-view main-pad-bottom">
+    <header class="sticky top-0 z-20 bg-paper/95 backdrop-blur-md border-b border-border safe-top pb-3 px-4">
+      <div class="max-w-2xl mx-auto flex items-center justify-between gap-3">
+        <div>
+          <h1 class="font-serifSC text-2xl font-bold tracking-tight text-ink flex items-center gap-2">
+            <span>字径</span>
+            <span id="header-pool-badge" class="font-sans text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-soft text-accent">Top 1,000</span>
+          </h1>
+          <p class="text-xs text-muted mt-0.5">Personal Chinese Reading Practice</p>
+        </div>
+        <button
+          type="button"
+          id="btn-lib-new-story"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-accent text-white hover:bg-accent/90 active:scale-[0.98] transition shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>New Story</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="max-w-2xl mx-auto px-4 pt-4 space-y-5">
+      <!-- Reading Stats Strip -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-card border border-border rounded-2xl p-3.5 shadow-sm">
+          <p class="text-[11px] font-medium text-muted">Stories Read</p>
+          <p id="stat-stories-read" class="text-xl font-bold text-ink mt-0.5">0</p>
+        </div>
+        <div class="bg-card border border-border rounded-2xl p-3.5 shadow-sm">
+          <p class="text-[11px] font-medium text-muted">Due SRS Words</p>
+          <p id="stat-due-words" class="text-xl font-bold text-accent mt-0.5">0</p>
+        </div>
+        <div class="bg-card border border-border rounded-2xl p-3.5 shadow-sm">
+          <p class="text-[11px] font-medium text-muted">Avg Tap Rate</p>
+          <p id="stat-avg-tap" class="text-xl font-bold text-sage-ink mt-0.5">—</p>
+        </div>
+      </div>
+
+      <!-- Story List -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5 px-0.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Your Story Library</h2>
+          <span id="lib-story-count" class="text-xs text-muted">1 story</span>
+        </div>
+        <div id="library-list" class="space-y-3">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: READER                                                        -->
+  <!-- ===================================================================== -->
+  <section id="view-reader" class="app-view hidden main-pad-bottom">
+    <header class="sticky top-0 z-20 bg-paper/95 backdrop-blur-md border-b border-border safe-top pb-3 px-4">
+      <div class="max-w-2xl mx-auto space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center flex-wrap gap-1.5 mb-0.5">
+              <span id="reader-genre-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-border/60 text-ink">Slice-of-life</span>
+              <span id="reader-valid-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sage text-sage-ink">0 Strays · Verified</span>
+            </div>
+            <h1 id="reader-title" class="font-serifSC text-xl sm:text-2xl font-bold text-ink truncate">晚班车上的意外</h1>
+            <p id="reader-en-title" class="text-xs text-muted truncate">An Unexpected Moment on the Late Bus</p>
+          </div>
+
+          <button
+            id="btn-read-aloud"
+            type="button"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-ink text-paper hover:bg-ink/90 active:scale-[0.98] transition shadow-sm"
+          >
+            <svg id="icon-play" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="icon-stop" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+            </svg>
+            <span id="read-aloud-label">Listen</span>
+          </button>
+        </div>
+
+        <!-- Reader Controls Row -->
+        <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pt-1">
+          <div class="inline-flex items-center bg-card border border-border rounded-xl p-0.5 shrink-0" role="group" aria-label="Font size">
+            <button type="button" data-size="sm" class="font-size-btn px-2 py-1 text-[11px] font-medium rounded-lg text-muted">A-</button>
+            <button type="button" data-size="md" class="font-size-btn px-2 py-1 text-[11px] font-semibold rounded-lg bg-accent-soft text-accent">A</button>
+            <button type="button" data-size="lg" class="font-size-btn px-2 py-1 text-[11px] font-medium rounded-lg text-muted">A+</button>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="btn-toggle-compounds"
+              type="button"
+              aria-pressed="true"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border border-accent-border bg-accent-soft text-accent transition"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+              <span>Compounds</span>
+            </button>
+
+            <button
+              id="btn-toggle-english"
+              type="button"
+              aria-pressed="false"
+              class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border border-border bg-card text-muted transition"
+            >
+              English
+            </button>
+
+            <div
+              id="tap-rate-pill"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-sage text-sage-ink border border-sage-border"
+              title="Unique words tapped / total words"
+            >
+              <span>Taps:</span>
+              <span id="live-tap-count">0</span>
+              <span id="live-tap-pct" class="opacity-80">(0%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-2xl mx-auto px-4 pt-4 space-y-6">
+      <p class="text-xs text-muted px-1">
+        Tap any word for Pinyin, meaning, character breakdown &amp; Jun Da ranks. Dashed underlines mark featured compounds.
+      </p>
+
+      <article
+        id="story-body"
+        class="highlight-compounds-on bg-card border border-border rounded-2xl shadow-sm px-5 py-6 sm:px-8 sm:py-7 space-y-6"
+      >
+        <!-- Paragraphs rendered dynamically -->
+      </article>
+
+      <!-- Comprehension Questions Accordion -->
+      <div class="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+        <button
+          type="button"
+          id="btn-toggle-comp"
+          class="w-full flex items-center justify-between px-5 py-4 text-left font-semibold text-sm text-ink hover:bg-paper/60 transition"
+        >
+          <span>Comprehension Check (<span id="comp-count">0</span>)</span>
+          <svg id="comp-chevron" class="w-4 h-4 text-muted transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        <div id="comp-accordion-body" class="hidden border-t border-border px-5 py-4 space-y-4">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Complete Story & Update SRS Card -->
+      <div class="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-ink">Finished Reading?</h3>
+            <p class="text-xs text-muted mt-0.5 leading-relaxed">
+              Log this story as completed, record your tap rate, promote smooth compounds to the next SRS box, and keep tapped/bookmarked words in Box 1.
+            </p>
+          </div>
+          <span id="reader-completed-pill" class="hidden shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sage text-sage-ink">Completed</span>
+        </div>
+        <button
+          id="btn-complete-story"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-xl text-sm font-semibold bg-accent text-white hover:bg-accent/90 active:scale-[0.99] transition shadow-sm"
+        >
+          Complete Story &amp; Update SRS
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 3: VOCAB SRS MANAGER                                             -->
+  <!-- ===================================================================== -->
+  <section id="view-srs" class="app-view hidden main-pad-bottom">
+    <header class="sticky top-0 z-20 bg-paper/95 backdrop-blur-md border-b border-border safe-top pb-3 px-4">
+      <div class="max-w-2xl mx-auto space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-bold text-ink">Vocab SRS</h1>
+            <p class="text-xs text-muted">Leitner 5-Box Contextual Review</p>
+          </div>
+          <button
+            id="btn-export-anki"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-ink text-paper hover:bg-ink/90 active:scale-[0.98] transition"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export Anki CSV</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-border/50 p-1 rounded-xl">
+          <button type="button" data-srstab="compounds" class="srs-subtab py-2 rounded-lg text-xs font-semibold bg-card text-ink shadow-sm transition">
+            Compounds (<span id="srs-comp-total">0</span>)
+          </button>
+          <button type="button" data-srstab="chars" class="srs-subtab py-2 rounded-lg text-xs font-medium text-muted transition">
+            Characters to Review (<span id="srs-char-total">0</span>)
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+      <div id="srs-panel-compounds" class="space-y-3.5">
+        <input
+          id="srs-search"
+          type="search"
+          placeholder="Search word, pinyin, or meaning..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border text-sm text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
+        />
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-filter="due" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent text-white">Due Now</button>
+          <button type="button" data-filter="all" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted">All</button>
+          <button type="button" data-filter="1" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted">Box 1 (1d)</button>
+          <button type="button" data-filter="2" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted">Box 2 (3d)</button>
+          <button type="button" data-filter="3" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted">Box 3 (7d)</button>
+          <button type="button" data-filter="4" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted">Box 4 (14d)</button>
+          <button type="button" data-filter="5" class="srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted">Box 5 (30d)</button>
+        </div>
+
+        <div id="srs-compounds-list" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <div id="srs-panel-chars" class="hidden space-y-4">
+        <div class="bg-card border border-border rounded-2xl p-4 shadow-sm space-y-2.5">
+          <p class="text-xs text-muted">
+            Flag single characters you hesitated on while reading (or add one below). Up to 6 flagged characters are automatically woven into your next AI story.
+          </p>
+          <div class="flex gap-2">
+            <input
+              id="input-add-char"
+              type="text"
+              maxlength="4"
+              placeholder="Add character (e.g. 靠)"
+              class="flex-1 px-3 py-2 rounded-xl bg-paper border border-border text-sm font-serifSC text-ink focus:outline-none focus:border-accent"
+            />
+            <button
+              id="btn-add-char"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-accent text-white hover:bg-accent/90 transition"
+            >
+              Add
+            </button>
+          </div>
+        </div>
+
+        <div id="srs-chars-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 4: GENERATE & SETTINGS                                           -->
+  <!-- ===================================================================== -->
+  <section id="view-generate" class="app-view hidden main-pad-bottom">
+    <header class="sticky top-0 z-20 bg-paper/95 backdrop-blur-md border-b border-border safe-top pb-3 px-4">
+      <div class="max-w-2xl mx-auto">
+        <h1 class="text-xl font-bold text-ink">Generate &amp; Settings</h1>
+        <p class="text-xs text-muted">Create strict Top-1,000 stories &amp; manage your character pool</p>
+      </div>
+    </header>
+
+    <div class="max-w-2xl mx-auto px-4 pt-4 space-y-5">
+
+      <!-- 1. Story Configuration -->
+      <div class="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-ink">Next Story Configuration</h2>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="gen-genre" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">Genre / Theme</label>
+            <select id="gen-genre" class="w-full px-3 py-2.5 rounded-xl bg-paper border border-border text-sm text-ink focus:outline-none focus:border-accent">
+              <option value="Slice-of-life">Slice-of-life</option>
+              <option value="Mystery">Mystery</option>
+              <option value="City Life">City Life</option>
+              <option value="Travel">Travel</option>
+              <option value="Dialogue">Dialogue</option>
+              <option value="Custom">Custom Topic...</option>
+            </select>
+          </div>
+          <div>
+            <label for="gen-length" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">Target Length</label>
+            <select id="gen-length" class="w-full px-3 py-2.5 rounded-xl bg-paper border border-border text-sm text-ink focus:outline-none focus:border-accent">
+              <option value="200">~200 chars</option>
+              <option value="300" selected>~300 chars</option>
+              <option value="400">~400 chars</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="gen-custom-wrap" class="hidden">
+          <label for="gen-custom-topic" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">Custom Topic</label>
+          <input
+            id="gen-custom-topic"
+            type="text"
+            placeholder="e.g., A rainy afternoon in a neighborhood bookstore"
+            class="w-full px-3 py-2.5 rounded-xl bg-paper border border-border text-sm text-ink focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div class="bg-paper border border-border/80 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Auto-Recycled into Next Story</span>
+            <span class="text-[11px] text-accent font-medium">From SRS</span>
+          </div>
+          <div class="text-xs text-ink">
+            <span class="text-muted">Due Compounds (up to 8):</span>
+            <span id="gen-due-compounds-preview" class="font-serifSC font-medium ml-1">None due yet</span>
+          </div>
+          <div class="text-xs text-ink">
+            <span class="text-muted">Flagged Chars (up to 6):</span>
+            <span id="gen-flagged-chars-preview" class="font-serifSC font-medium ml-1">None</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Dual AI Workflow -->
+      <div class="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 bg-border/50 p-1 rounded-xl">
+          <button type="button" data-genmode="api" class="gen-mode-tab py-2 rounded-lg text-xs font-semibold bg-card text-ink shadow-sm transition">
+            One-Click Gemini API
+          </button>
+          <button type="button" data-genmode="manual" class="gen-mode-tab py-2 rounded-lg text-xs font-medium text-muted transition">
+            Copy Prompt / Paste JSON
+          </button>
+        </div>
+
+        <!-- Mode A: One-Click Gemini API -->
+        <div id="gen-panel-api" class="space-y-3.5">
+          <div class="space-y-2">
+            <label for="api-key-input" class="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+              Personal Gemini API Key
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="api-key-input"
+                type="password"
+                placeholder="AIza..."
+                class="flex-1 px-3 py-2.5 rounded-xl bg-paper border border-border text-sm text-ink focus:outline-none focus:border-accent"
+              />
+              <button
+                id="btn-save-apikey"
+                type="button"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-ink text-paper hover:bg-ink/90 transition"
+              >
+                Save
+              </button>
+            </div>
+            <p class="text-[11px] text-muted">
+              Stored only in your browser's local storage. Sent only to Google's Gemini API.
+            </p>
+          </div>
+
+          <div>
+            <label for="api-model-select" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">Gemini Model</label>
+            <select id="api-model-select" class="w-full px-3 py-2.5 rounded-xl bg-paper border border-border text-sm text-ink focus:outline-none focus:border-accent">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Default · Fast)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (Highest Quality)</option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash (Lightweight)</option>
+            </select>
+          </div>
+
+          <button
+            id="btn-api-generate"
+            type="button"
+            class="w-full py-3.5 px-4 rounded-xl text-sm font-semibold bg-accent text-white hover:bg-accent/90 active:scale-[0.99] transition shadow-sm flex items-center justify-center gap-2"
+          >
+            <span id="api-gen-spinner" class="hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+            <span id="api-gen-label">Generate &amp; Validate Story</span>
+          </button>
+
+          <div id="api-status-box" class="hidden rounded-xl p-3 text-xs border"></div>
+        </div>
+
+        <!-- Mode B: Copy Prompt -> Paste JSON -->
+        <div id="gen-panel-manual" class="hidden space-y-3.5">
+          <div class="space-y-2">
+            <p class="text-xs text-muted">
+              No API key needed. Copy this tailored prompt, paste it into Gemini chat, then paste the JSON response below.
+            </p>
+            <button
+              id="btn-copy-prompt"
+              type="button"
+              class="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-ink text-paper hover:bg-ink/90 active:scale-[0.99] transition"
+            >
+              Copy Next Story Prompt
+            </button>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-border">
+            <label for="manual-json-input" class="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+              Paste AI JSON Response
+            </label>
+            <textarea
+              id="manual-json-input"
+              rows="5"
+              placeholder='{"title": "...", "englishTitle": "...", "paragraphs": [...]}'
+              class="w-full px-3 py-2.5 rounded-xl bg-paper border border-border text-xs font-mono text-ink focus:outline-none focus:border-accent"
+            ></textarea>
+            <button
+              id="btn-import-json-story"
+              type="button"
+              class="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-accent text-white hover:bg-accent/90 active:scale-[0.99] transition"
+            >
+              Validate &amp; Import Story
+            </button>
+            <div id="manual-status-box" class="hidden rounded-xl p-3 text-xs border"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Character Pool Manager (Jun Da Top 1,000 + Upload CharFreq.txt) -->
+      <div class="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-ink">Character Pool Manager</h2>
+            <p class="text-xs text-muted">
+              Active Pool: <span id="pool-char-count" class="font-semibold text-ink">1000</span> unique chars
+              (<span id="pool-range-preview" class="font-serifSC">#1 的 … #1000 顶</span>)
+            </p>
+          </div>
+          <button
+            id="btn-toggle-pool-editor"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-medium bg-paper border border-border text-ink hover:bg-border/40 transition"
+          >
+            Inspect / Edit
+          </button>
+        </div>
+
+        <!-- Upload Frequency File (.txt / .tsv) -->
+        <div class="bg-paper border border-border/80 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">Upload Frequency File (.txt / .tsv)</span>
+            <span class="text-[10px] text-muted">Jun Da tab-delimited format</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="upload-top-n" class="px-2.5 py-2 rounded-xl bg-card border border-border text-xs font-medium text-ink focus:outline-none focus:border-accent">
+              <option value="500">Top 500 chars</option>
+              <option value="1000" selected>Top 1,000 chars</option>
+              <option value="1500">Top 1,500 chars</option>
+              <option value="2000">Top 2,000 chars</option>
+            </select>
+            <label class="flex-1 text-center py-2 px-3 rounded-xl text-xs font-semibold bg-ink text-paper hover:bg-ink/90 transition cursor-pointer">
+              Choose CharFreq.txt
+              <input id="input-upload-freq" type="file" accept=".txt,.tsv,text/plain,text/tab-separated-values" class="hidden" />
+            </label>
+          </div>
+          <p id="upload-freq-status" class="hidden text-[11px] font-medium text-sage-ink"></p>
+        </div>
+
+        <!-- Search & Manual Pool Editor -->
+        <div id="pool-editor-wrap" class="hidden space-y-3 pt-2 border-t border-border">
+          <div class="flex gap-2">
+            <input
+              id="pool-search-input"
+              type="text"
+              placeholder="Check character & rank (e.g. 实, 现, 顶)"
+              class="flex-1 px-3 py-2 rounded-xl bg-paper border border-border text-xs text-ink focus:outline-none focus:border-accent"
+            />
+            <span id="pool-search-result" class="self-center text-xs font-medium text-muted px-2"></span>
+          </div>
+
+          <textarea
+            id="pool-textarea"
+            rows="4"
+            class="w-full px-3 py-2 rounded-xl bg-paper border border-border text-xs font-serifSC leading-relaxed text-ink focus:outline-none focus:border-accent"
+          ></textarea>
+
+          <div class="flex items-center justify-between gap-2">
+            <button
+              id="btn-reset-pool"
+              type="button"
+              class="px-3 py-2 rounded-xl text-xs font-medium text-muted hover:text-ink border border-border bg-paper transition"
+            >
+              Reset Default Jun Da 1,000
+            </button>
+            <button
+              id="btn-save-pool"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-ink text-paper hover:bg-ink/90 transition"
+            >
+              Save Pool
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Backup & Restore -->
+      <div class="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-ink">Backup &amp; Restore</h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            id="btn-export-backup"
+            type="button"
+            class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-paper border border-border text-ink hover:bg-border/40 transition"
+          >
+            Export Backup (.json)
+          </button>
+          <label class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-paper border border-border text-ink hover:bg-border/40 transition text-center cursor-pointer">
+            Import Backup (.json)
+            <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="bg-accent-soft/70 border border-accent-border/60 rounded-xl p-3.5 text-xs text-ink space-y-1">
+          <p class="font-semibold text-accent">Mobile Study Tip: Add to Home Screen</p>
+          <p class="text-muted leading-relaxed">
+            <strong>iOS Safari:</strong> Tap Share → <em>Add to Home Screen</em> first so your vocab log stays protected from Safari tab eviction.<br />
+            <strong>Android Chrome:</strong> Tap Menu (⋮) → <em>Add to Home screen</em>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SLIDE-UP WORD INSPECTOR BOTTOM SHEET                                  -->
+  <!-- ===================================================================== -->
+  <aside
+    id="word-sheet"
+    class="sheet-hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-3 sm:px-4 pointer-events-none"
+    style="margin-bottom: calc(4.4rem + var(--safe-bottom));"
+    aria-live="polite"
+  >
+    <div class="max-w-2xl mx-auto bg-card border border-border rounded-2xl shadow-2xl p-4 sm:p-5 pointer-events-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center flex-wrap gap-x-2.5 gap-y-1">
+          <span id="sheet-word" class="font-serifSC text-2xl sm:text-3xl font-bold text-ink">加班</span>
+          <span id="sheet-pinyin" class="text-base font-medium text-accent">jiā bān</span>
+          <button
+            id="sheet-speak"
+            type="button"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-paper border border-border text-ink hover:bg-accent-soft hover:text-accent active:scale-95 transition"
+            aria-label="Speak word"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+          </button>
+        </div>
+        <button
+          id="sheet-close"
+          type="button"
+          class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper transition"
+          aria-label="Close"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <p id="sheet-meaning" class="text-sm sm:text-base font-medium text-ink mt-1.5">to work overtime</p>
+
+      <p id="sheet-breakdown-wrap" class="text-xs text-muted mt-1">
+        <span class="font-semibold uppercase tracking-wider text-[10px] text-subtle mr-1">Breakdown:</span>
+        <span id="sheet-breakdown">加 (add) + 班 (shift)</span>
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5 mt-3.5 pt-3 border-t border-border">
+        <button
+          id="sheet-bookmark"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-border bg-paper text-ink transition"
+        >
+          <svg id="sheet-bm-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+          </svg>
+          <span id="sheet-bm-label">Bookmark to SRS</span>
+        </button>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] text-muted">Flag char:</span>
+          <div id="sheet-char-pills" class="flex items-center gap-1.5 flex-wrap">
+            <!-- Rendered dynamically with Jun Da rank -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- FIXED BOTTOM NAVIGATION BAR (4 TABS)                                  -->
+  <!-- ===================================================================== -->
+  <nav
+    class="fixed bottom-0 left-0 right-0 z-30 bg-card/95 backdrop-blur-md border-t border-border safe-bottom-nav"
+    aria-label="Primary Navigation"
+  >
+    <div class="max-w-2xl mx-auto grid grid-cols-4 pt-1.5 px-1">
+      <button type="button" data-nav="library" class="nav-btn flex flex-col items-center justify-center py-1.5 text-accent">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span class="text-[10px] font-semibold mt-0.5">Library</span>
+      </button>
+
+      <button type="button" data-nav="reader" class="nav-btn flex flex-col items-center justify-center py-1.5 text-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Reader</span>
+      </button>
+
+      <button type="button" data-nav="srs" class="nav-btn relative flex flex-col items-center justify-center py-1.5 text-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Vocab SRS</span>
+        <span id="nav-due-dot" class="hidden absolute top-1 right-1/4 w-2 h-2 rounded-full bg-accent"></span>
+      </button>
+
+      <button type="button" data-nav="generate" class="nav-btn flex flex-col items-center justify-center py-1.5 text-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Generate</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. EXACT JUN DA MODERN CHINESE TOP 1,000 CHARACTERS (From CharFreq.txt)
+    //    20 lines × 50 characters = 1,000 unique characters (#1 的 to #1000 顶)
+    // =========================================================================
+    const JUN_DA_1000 =
+      "的一是不了在人有我他这个们中来上大为和国地到以说时要就出会可也你对生能而子那得于着下自之年过发后作里" +
+      "用道行所然家种事成方多经么去法学如都同现当没动面起看定天分还进好小部其些主样理心她本前开但因只从想实" +
+      "日军者意无力它与长把机十民第公此已工使情明性知全三又关点正业外将两高间由问很最重并物手应战向头文体政" +
+      "美相见被利什二等产或新己制身果加西斯月话合回特代内信表化老给世位次度门任常先海通教儿原东声提立及比员" +
+      "解水名真论处走义各入几口认条平系气题活尔更别打女变四神总何电数安少报才结反受目太量再感建务做接必场件" +
+      "计管期市直德资命山金指克许统区保至队形社便空决治展马科司五基眼书非则听白却界达光放强即像难且权思王象" +
+      "完设式色路记南品住告类求据程北边死张该交规万取拉格望觉术领共确传师观清今切院让识候带导争运笑飞风步改" +
+      "收根干造言联持组每济车亲极林服快办议往元英士证近失转夫令准布始怎呢存未远叫台单影具罗字爱击流备兵连调" +
+      "深商算质团集百需价花党华城石级整府离况亚请技际约示复病息究线似官火断精满支视消越器容照须九增研写称企" +
+      "八功吗包片史委乎查轻易早曾除农找装广显吧阿李标谈吃图念六引历首医局突专费号尽另周较注语仅考落青随选列" +
+      "武红响虽推势参希古众构房半节土投某案黑维革划敌致陈律足态护七兴派孩验责营星够章音跟志底站严巴例防族供" +
+      "效续施留讲型料终答紧黄绝奇察母京段依批群项故按河米围江织害斗双境客纪采举杀攻父苏密低朝友诉止细愿千值" +
+      "仍男钱破网热助倒育属坐帝限船脸职速刻乐否刚威毛状率甚独球般普怕弹校苦创假久错承印晚兰试股拿脑预谁益阳" +
+      "若哪微尼继送急血惊伤素药适波夜省初喜卫源食险待述陆习置居劳财环排福纳欢雷警获模充负云停木游龙树疑层冷" +
+      "洲冲射略范竟句室异激汉村哈策演简卡罪判担州静退既衣您宗积余痛检差富灵协角占配征修皮挥胜降阶审沉坚善妈" +
+      "刘读啊超免压银买皇养伊怀执副乱抗犯追帮宣佛岁航优怪香著田铁控税左右份穿艺背阵草脚概恶块顿敢守酒岛托央" +
+      "户烈洋哥索胡款靠评版宝座释景顾弟登货互付伯慢欧换闻危忙核暗姐介坏讨丽良序升监临亮露永呼味野架域沙掉括" +
+      "舰鱼杂误湾吉减编楚肯测败屋跑梦散温困剑渐封救贵枪缺楼县尚毫移娘朋画班智亦耳恩短掌恐遗固席松秘谢鲁遇康" +
+      "虑幸均销钟诗藏赶剧票损忽巨炮旧端探湖录叶春乡附吸予礼港雨呀板庭妇归睛饭额含顺输摇招婚脱补谓督毒油疗旅" +
+      "泽材灭逐莫笔亡鲜词圣择寻厂睡博勒烟授诺伦岸奥唐卖俄炸载洛健堂旁宫喝借君禁阴园谋宋避抓荣姑孙逃牙束跳顶";
+
+    function extractUniqueHanzi(str) {
+      const seen = new Set();
+      let out = '';
+      for (const ch of String(str || '')) {
+        if (/[\u4e00-\u9fff]/.test(ch) && !seen.has(ch)) {
+          seen.add(ch);
+          out += ch;
+        }
+      }
+      return out;
+    }
+
+    // Startup verification of default Jun Da Top 1,000 list
+    const CLEAN_DEFAULT_POOL = extractUniqueHanzi(JUN_DA_1000);
+    if (CLEAN_DEFAULT_POOL.length !== 1000) {
+      console.error(`Expected 1000 unique characters in JUN_DA_1000, got ${CLEAN_DEFAULT_POOL.length}`);
+    }
+
+    // =========================================================================
+    // 2. PRELOADED STARTER STORY (100% Verified: 0 Strays against JUN_DA_1000)
+    // =========================================================================
+    const STARTER_STORY = {
+      id: 'story-starter-1',
+      createdAt: new Date().toISOString().slice(0, 10),
+      title: '晚班车上的意外',
+      englishTitle: 'An Unexpected Moment on the Late Bus',
+      genre: 'Slice-of-life',
+      completed: false,
+      lastTapRate: null,
+      featuredCompounds: [
+        '加班', '实在', '打算', '马上', '随便', '突然', '东西',
+        '到底', '明白', '难怪', '没关系', '花生', '体会', '意外'
+      ],
+      paragraphs: [
+        {
+          english: "That evening, I worked overtime at the company until past nine o'clock. I was really too sleepy and planned to go home right away to sleep. As soon as I walked out the front door, a light rain started falling outside, and the cold wind made it feel even colder. I hurried toward the bus stop, afraid of missing the last bus.",
+          tokens: [
+            { t: '那天', p: 'nà tiān', e: 'that day', b: '那(that)+天(day)' },
+            { t: '晚上', p: 'wǎn shang', e: 'evening; night', b: '晚(late)+上(period)' },
+            { t: '，' },
+            { t: '我', p: 'wǒ', e: 'I; me' },
+            { t: '在', p: 'zài', e: 'at; in' },
+            { t: '公司', p: 'gōng sī', e: 'company; office', b: '公(public)+司(manage)' },
+            { t: '加班', p: 'jiā bān', e: 'to work overtime', b: '加(add)+班(shift)', c: true },
+            { t: '到', p: 'dào', e: 'until; to reach' },
+            { t: '九点', p: 'jiǔ diǎn', e: "nine o'clock", b: '九(9)+点(o\'clock)' },
+            { t: '多', p: 'duō', e: 'more than; past' },
+            { t: '，' },
+            { t: '实在', p: 'shí zài', e: 'really; genuinely', b: '实(real)+在(exist)', c: true },
+            { t: '太', p: 'tài', e: 'too; very' },
+            { t: '困', p: 'kùn', e: 'sleepy' },
+            { t: '了', p: 'le', e: '(change of state)' },
+            { t: '，' },
+            { t: '打算', p: 'dǎ suàn', e: 'to plan; to intend', b: '打(do)+算(calculate)', c: true },
+            { t: '马上', p: 'mǎ shàng', e: 'immediately; right away', b: '马(horse)+上(on)', c: true },
+            { t: '回家', p: 'huí jiā', e: 'to go home', b: '回(return)+家(home)' },
+            { t: '睡觉', p: 'shuì jiào', e: 'to sleep', b: '睡(sleep)+觉(nap)' },
+            { t: '。' },
+            { t: '刚', p: 'gāng', e: 'just; as soon as' },
+            { t: '走出', p: 'zǒu chū', e: 'to walk out of', b: '走(walk)+出(out)' },
+            { t: '大门', p: 'dà mén', e: 'front door; main gate', b: '大(big)+门(door)' },
+            { t: '，' },
+            { t: '外面', p: 'wài miàn', e: 'outside', b: '外(outer)+面(side)' },
+            { t: '就', p: 'jiù', e: 'then; right away' },
+            { t: '开始', p: 'kāi shǐ', e: 'to begin', b: '开(open)+始(start)' },
+            { t: '下起', p: 'xià qǐ', e: 'to start falling (rain)', b: '下(fall)+起(begin)' },
+            { t: '小雨', p: 'xiǎo yǔ', e: 'light rain', b: '小(small)+雨(rain)' },
+            { t: '，' },
+            { t: '冷风', p: 'lěng fēng', e: 'cold wind', b: '冷(cold)+风(wind)' },
+            { t: '让', p: 'ràng', e: 'to make; to cause' },
+            { t: '人', p: 'rén', e: 'person; one' },
+            { t: '觉得', p: 'jué de', e: 'to feel', b: '觉(feel)+得(complement)' },
+            { t: '更', p: 'gèng', e: 'even more' },
+            { t: '冷', p: 'lěng', e: 'cold' },
+            { t: '了', p: 'le', e: '(change of state)' },
+            { t: '。' },
+            { t: '我', p: 'wǒ', e: 'I; me' },
+            { t: '快步', p: 'kuài bù', e: 'briskly; quick steps', b: '快(fast)+步(step)' },
+            { t: '跑向', p: 'pǎo xiàng', e: 'to run toward', b: '跑(run)+向(toward)' },
+            { t: '车站', p: 'chē zhàn', e: 'bus stop; station', b: '车(bus)+站(stop)' },
+            { t: '，' },
+            { t: '生怕', p: 'shēng pà', e: 'afraid of; for fear that', b: '生(deeply)+怕(fear)' },
+            { t: '错过', p: 'cuò guò', e: 'to miss (a bus)', b: '错(miss)+过(pass)' },
+            { t: '最后', p: 'zuì hòu', e: 'last; final', b: '最(most)+后(after)' },
+            { t: '一班车', p: 'yī bān chē', e: 'scheduled bus', b: '一(one)+班(shift)+车(bus)' },
+            { t: '。' }
+          ]
+        },
+        {
+          english: 'There were very few people on the bus. I casually found a seat toward the back, sat down, and put my bag beside me. Not long after the bus started moving, an elderly man in the front row suddenly stood up, looking as if he were searching for something. He lowered his head, looked over the floor and under the seat again and again, his face full of worry.',
+          tokens: [
+            { t: '车上', p: 'chē shàng', e: 'on the bus', b: '车(bus)+上(on)' },
+            { t: '人', p: 'rén', e: 'people' },
+            { t: '很', p: 'hěn', e: 'very' },
+            { t: '少', p: 'shǎo', e: 'few' },
+            { t: '，' },
+            { t: '我', p: 'wǒ', e: 'I; me' },
+            { t: '随便', p: 'suí biàn', e: 'casually; as one pleases', b: '随(follow)+便(convenient)', c: true },
+            { t: '找了', p: 'zhǎo le', e: 'found', b: '找(find)+了(completed)' },
+            { t: '一个', p: 'yī gè', e: 'a; one', b: '一(one)+个(measure)' },
+            { t: '靠后', p: 'kào hòu', e: 'toward the back', b: '靠(near)+后(back)' },
+            { t: '的', p: 'de', e: '(descriptive particle)' },
+            { t: '位子', p: 'wèi zi', e: 'seat', b: '位(seat)+子(suffix)' },
+            { t: '坐下', p: 'zuò xià', e: 'to sit down', b: '坐(sit)+下(down)' },
+            { t: '，' },
+            { t: '把', p: 'bǎ', e: '(object marker)' },
+            { t: '包', p: 'bāo', e: 'bag' },
+            { t: '放在', p: 'fàng zài', e: 'to place at', b: '放(put)+在(at)' },
+            { t: '旁边', p: 'páng biān', e: 'beside; next to', b: '旁(side)+边(edge)' },
+            { t: '。' },
+            { t: '车子', p: 'chē zi', e: 'bus; vehicle', b: '车(vehicle)+子(suffix)' },
+            { t: '开动', p: 'kāi dòng', e: 'to start moving', b: '开(start)+动(move)' },
+            { t: '不久', p: 'bù jiǔ', e: 'not long after', b: '不(not)+久(long)' },
+            { t: '，' },
+            { t: '前排', p: 'qián pái', e: 'front row', b: '前(front)+排(row)' },
+            { t: '一位', p: 'yī wèi', e: 'one (polite)', b: '一(one)+位(measure)' },
+            { t: '老人', p: 'lǎo rén', e: 'elderly man', b: '老(old)+人(person)' },
+            { t: '突然', p: 'tū rán', e: 'suddenly; abruptly', b: '突(sudden)+然(-ly)', c: true },
+            { t: '站起来', p: 'zhàn qǐ lái', e: 'to stand up', b: '站(stand)+起来(up)' },
+            { t: '，' },
+            { t: '好像', p: 'hǎo xiàng', e: 'as if; seem like', b: '好(very)+像(resemble)' },
+            { t: '在', p: 'zài', e: '(progressive marker)' },
+            { t: '找', p: 'zhǎo', e: 'to look for' },
+            { t: '什么', p: 'shén me', e: 'something; what' },
+            { t: '东西', p: 'dōng xi', e: 'thing; item', b: '东(east)+西(west)', c: true },
+            { t: '。' },
+            { t: '他', p: 'tā', e: 'he; him' },
+            { t: '低着头', p: 'dī zhe tóu', e: 'head lowered', b: '低(low)+着(-ing)+头(head)' },
+            { t: '，' },
+            { t: '把', p: 'bǎ', e: '(object marker)' },
+            { t: '地上', p: 'dì shàng', e: 'on the floor', b: '地(floor)+上(on)' },
+            { t: '和', p: 'hé', e: 'and' },
+            { t: '座下', p: 'zuò xià', e: 'under the seat', b: '座(seat)+下(under)' },
+            { t: '看了又看', p: 'kàn le yòu kàn', e: 'looked again and again', b: '看(look)+了+又(again)+看' },
+            { t: '，' },
+            { t: '脸上', p: 'liǎn shàng', e: "on one's face", b: '脸(face)+上(on)' },
+            { t: '满是', p: 'mǎn shì', e: 'full of', b: '满(full)+是(be)' },
+            { t: '着急', p: 'zháo jí', e: 'worried; anxious', b: '着(feel)+急(urgent)' },
+            { t: '。' }
+          ]
+        },
+        {
+          english: 'I walked over and asked him softly, "Sir, what on earth did you drop?" The elderly man shook his head and said, "An old notebook of mine is missing—inside are several stories my grandson likes best." I immediately helped him look for it. Very soon, I spotted the small black notebook in a dark corner beside his seat.',
+          tokens: [
+            { t: '我', p: 'wǒ', e: 'I; me' },
+            { t: '走过去', p: 'zǒu guò qù', e: 'to walk over', b: '走(walk)+过去(over)' },
+            { t: '轻声', p: 'qīng shēng', e: 'softly', b: '轻(light)+声(voice)' },
+            { t: '问', p: 'wèn', e: 'to ask' },
+            { t: '他', p: 'tā', e: 'him' },
+            { t: '：“' },
+            { t: '老伯', p: 'lǎo bó', e: 'sir; uncle', b: '老(old)+伯(elder)' },
+            { t: '，' },
+            { t: '您', p: 'nín', e: 'you (polite)' },
+            { t: '到底', p: 'dào dǐ', e: 'on earth; after all', b: '到(reach)+底(bottom)', c: true },
+            { t: '掉了', p: 'diào le', e: 'dropped; lost', b: '掉(drop)+了' },
+            { t: '什么', p: 'shén me', e: 'what' },
+            { t: '？”' },
+            { t: '老人', p: 'lǎo rén', e: 'elderly man', b: '老(old)+人(person)' },
+            { t: '摇了摇头', p: 'yáo le yáo tóu', e: 'shook his head', b: '摇(shake)+头(head)' },
+            { t: '说', p: 'shuō', e: 'to say' },
+            { t: '：“' },
+            { t: '我', p: 'wǒ', e: 'my; I' },
+            { t: '的', p: 'de', e: '(possessive)' },
+            { t: '一本', p: 'yī běn', e: 'a (book)', b: '一(one)+本(measure)' },
+            { t: '旧', p: 'jiù', e: 'old; worn' },
+            { t: '笔记本', p: 'bǐ jì běn', e: 'notebook', b: '笔(pen)+记(record)+本(book)' },
+            { t: '不见了', p: 'bù jiàn le', e: 'is missing', b: '不(not)+见(see)+了' },
+            { t: '，' },
+            { t: '里面', p: 'lǐ miàn', e: 'inside', b: '里(inside)+面(side)' },
+            { t: '写着', p: 'xiě zhe', e: 'written inside', b: '写(write)+着(state)' },
+            { t: '孙子', p: 'sūn zi', e: 'grandson', b: '孙(grandchild)+子(child)' },
+            { t: '最', p: 'zuì', e: 'most' },
+            { t: '喜欢', p: 'xǐ huan', e: 'to like', b: '喜(like)+欢(happy)' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '几个', p: 'jǐ gè', e: 'several', b: '几(several)+个' },
+            { t: '故事', p: 'gù shi', e: 'stories', b: '故(old)+事(matter)' },
+            { t: '。”' },
+            { t: '我', p: 'wǒ', e: 'I' },
+            { t: '马上', p: 'mǎ shàng', e: 'immediately', b: '马(horse)+上(on)', c: true },
+            { t: '帮', p: 'bāng', e: 'to help' },
+            { t: '他', p: 'tā', e: 'him' },
+            { t: '一起', p: 'yī qǐ', e: 'together', b: '一(one)+起(together)' },
+            { t: '找', p: 'zhǎo', e: 'to search' },
+            { t: '。' },
+            { t: '很快', p: 'hěn kuài', e: 'very soon', b: '很(very)+快(fast)' },
+            { t: '，' },
+            { t: '我', p: 'wǒ', e: 'I' },
+            { t: '在', p: 'zài', e: 'in; at' },
+            { t: '他', p: 'tā', e: 'his' },
+            { t: '座位', p: 'zuò wèi', e: 'seat', b: '座(seat)+位(place)' },
+            { t: '旁边', p: 'páng biān', e: 'beside', b: '旁(side)+边(edge)' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '暗角', p: 'àn jiǎo', e: 'dark corner', b: '暗(dark)+角(corner)' },
+            { t: '里', p: 'lǐ', e: 'inside' },
+            { t: '发现了', p: 'fā xiàn le', e: 'spotted; found', b: '发(reveal)+现(appear)+了' },
+            { t: '那个', p: 'nà gè', e: 'that', b: '那(that)+个' },
+            { t: '小小', p: 'xiǎo xiǎo', e: 'small; little', b: '小+小' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '黑', p: 'hēi', e: 'black' },
+            { t: '本子', p: 'běn zi', e: 'notebook', b: '本(book)+子(suffix)' },
+            { t: '。' }
+          ]
+        },
+        {
+          english: 'The elderly man took the notebook, smiled happily, and said repeatedly, "Thank you so much! I just came back from my daughter\'s home, and I was in such a rush just now that I almost left the notebook on the bus." Only then did I understand—no wonder he was still riding the bus alone outside so late. I smiled and said, "No problem, I\'m just glad we found it." Before getting off, the old man took out a small bag of still-warm peanuts and gave it to me. The warmth in my hand made me deeply appreciate how even a small unexpected moment can make a cold, rainy night feel especially wonderful.',
+          tokens: [
+            { t: '老人', p: 'lǎo rén', e: 'elderly man', b: '老(old)+人(person)' },
+            { t: '接过', p: 'jiē guò', e: 'to take over', b: '接(receive)+过(over)' },
+            { t: '本子', p: 'běn zi', e: 'notebook', b: '本(book)+子' },
+            { t: '，' },
+            { t: '高兴', p: 'gāo xìng', e: 'happy', b: '高(high)+兴(spirits)' },
+            { t: '得', p: 'de', e: '(degree complement)' },
+            { t: '笑了', p: 'xiào le', e: 'smiled', b: '笑(smile)+了' },
+            { t: '，' },
+            { t: '连声', p: 'lián shēng', e: 'repeatedly', b: '连(continuous)+声(voice)' },
+            { t: '说', p: 'shuō', e: 'to say' },
+            { t: '：“' },
+            { t: '太', p: 'tài', e: 'so; too' },
+            { t: '谢谢', p: 'xiè xie', e: 'thank you', b: '谢+谢' },
+            { t: '你', p: 'nǐ', e: 'you' },
+            { t: '了', p: 'le', e: '(emphasis)' },
+            { t: '！' },
+            { t: '我', p: 'wǒ', e: 'I' },
+            { t: '刚', p: 'gāng', e: 'just' },
+            { t: '从', p: 'cóng', e: 'from' },
+            { t: '女儿', p: 'nǚ ér', e: 'daughter', b: '女(female)+儿(child)' },
+            { t: '家', p: 'jiā', e: 'home' },
+            { t: '回来', p: 'huí lái', e: 'to come back', b: '回(return)+来(come)' },
+            { t: '，' },
+            { t: '刚才', p: 'gāng cái', e: 'just now', b: '刚(just)+才(now)' },
+            { t: '太', p: 'tài', e: 'too' },
+            { t: '着急', p: 'zháo jí', e: 'in a rush', b: '着(feel)+急(urgent)' },
+            { t: '，' },
+            { t: '差点', p: 'chà diǎn', e: 'almost', b: '差(short)+点(bit)' },
+            { t: '把', p: 'bǎ', e: '(object marker)' },
+            { t: '本子', p: 'běn zi', e: 'notebook' },
+            { t: '落在', p: 'là zài', e: 'to leave behind at', b: '落(leave)+在(at)' },
+            { t: '车上', p: 'chē shàng', e: 'on the bus' },
+            { t: '了', p: 'le', e: '(particle)' },
+            { t: '。”' },
+            { t: '我', p: 'wǒ', e: 'I' },
+            { t: '这', p: 'zhè', e: 'this; right then' },
+            { t: '才', p: 'cái', e: 'only then' },
+            { t: '明白', p: 'míng bai', e: 'to understand; realize', b: '明(clear)+白(plain)', c: true },
+            { t: '，' },
+            { t: '难怪', p: 'nán guài', e: 'no wonder', b: '难(hard)+怪(blame)', c: true },
+            { t: '这么', p: 'zhè me', e: 'so; this' },
+            { t: '晚', p: 'wǎn', e: 'late' },
+            { t: '他', p: 'tā', e: 'he' },
+            { t: '还', p: 'hái', e: 'still' },
+            { t: '一个人', p: 'yī gè rén', e: 'alone', b: '一(one)+个+人(person)' },
+            { t: '在', p: 'zài', e: 'at; in' },
+            { t: '外面', p: 'wài miàn', e: 'outside' },
+            { t: '坐车', p: 'zuò chē', e: 'to ride a bus', b: '坐(ride)+车(bus)' },
+            { t: '。' },
+            { t: '我', p: 'wǒ', e: 'I' },
+            { t: '笑着', p: 'xiào zhe', e: 'smiling', b: '笑(smile)+着(-ing)' },
+            { t: '说', p: 'shuō', e: 'to say' },
+            { t: '：“' },
+            { t: '没关系', p: 'méi guān xi', e: "no problem; doesn't matter", b: '没(not)+关(involve)+系(tie)', c: true },
+            { t: '，' },
+            { t: '找到', p: 'zhǎo dào', e: 'to find', b: '找(search)+到(succeed)' },
+            { t: '就好', p: 'jiù hǎo', e: 'is good enough', b: '就(then)+好(good)' },
+            { t: '。”' },
+            { t: '下车', p: 'xià chē', e: 'to get off the bus', b: '下(down)+车(bus)' },
+            { t: '前', p: 'qián', e: 'before' },
+            { t: '，' },
+            { t: '老人', p: 'lǎo rén', e: 'elderly man' },
+            { t: '拿出', p: 'ná chū', e: 'to take out', b: '拿(take)+出(out)' },
+            { t: '一小包', p: 'yī xiǎo bāo', e: 'a small packet of', b: '一+小(small)+包(bag)' },
+            { t: '还', p: 'hái', e: 'still' },
+            { t: '温热', p: 'wēn rè', e: 'warm', b: '温(mild)+热(hot)' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '花生', p: 'huā shēng', e: 'peanuts', b: '花(flower)+生(grow)', c: true },
+            { t: '送给', p: 'sòng gěi', e: 'to give as a gift', b: '送(gift)+给(give)' },
+            { t: '我', p: 'wǒ', e: 'me' },
+            { t: '。' },
+            { t: '手里', p: 'shǒu lǐ', e: "in one's hand", b: '手(hand)+里(in)' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '温度', p: 'wēn dù', e: 'warmth; temperature', b: '温(warm)+度(degree)' },
+            { t: '让', p: 'ràng', e: 'to make' },
+            { t: '我', p: 'wǒ', e: 'me' },
+            { t: '深深', p: 'shēn shēn', e: 'deeply', b: '深+深' },
+            { t: '体会', p: 'tǐ huì', e: 'to experience personally; appreciate', b: '体(experience)+会(understand)', c: true },
+            { t: '到', p: 'dào', e: '(result complement)' },
+            { t: '，' },
+            { t: '一次', p: 'yī cì', e: 'one (occurrence)', b: '一+次(time)' },
+            { t: '小小', p: 'xiǎo xiǎo', e: 'small' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '意外', p: 'yì wài', e: 'unexpected event; surprise', b: '意(expect)+外(outside)', c: true },
+            { t: '，' },
+            { t: '也', p: 'yě', e: 'also; even' },
+            { t: '能', p: 'néng', e: 'can' },
+            { t: '让', p: 'ràng', e: 'to make' },
+            { t: '冷冷', p: 'lěng lěng', e: 'chilly', b: '冷+冷' },
+            { t: '的', p: 'de', e: '(descriptive)' },
+            { t: '雨夜', p: 'yǔ yè', e: 'rainy night', b: '雨(rain)+夜(night)' },
+            { t: '变得', p: 'biàn de', e: 'to become', b: '变(change)+得' },
+            { t: '特别', p: 'tè bié', e: 'especially', b: '特(special)+别(distinct)' },
+            { t: '美好', p: 'měi hǎo', e: 'wonderful; lovely', b: '美(beautiful)+好(good)' },
+            { t: '。' }
+          ]
+        }
+      ],
+      comprehension: [
+        {
+          q: '作者那天晚上为什么这么晚才回家？',
+          aZh: '因为作者在公司加班到九点多。',
+          aEn: 'Because they worked overtime at the company until past 9 PM.'
+        },
+        {
+          q: '老人到底掉了什么东西？那件东西为什么重要？',
+          aZh: '老人掉了一本旧黑笔记本，里面写着孙子最喜欢的几个故事。',
+          aEn: "An old black notebook containing his grandson's favorite stories."
+        },
+        {
+          q: '下车前，老人送给了作者什么？作者有什么体会？',
+          aZh: '老人送给作者一小包温热的花生；作者深深体会到，一次小小的意外，也能让冷冷的雨夜变得特别美好。',
+          aEn: 'A small packet of warm peanuts; they deeply appreciated how a small unexpected moment can make a cold rainy night feel wonderful.'
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 3. STATE & VERSIONED LOCALSTORAGE PERSISTENCE (zijing_v2_state)
+    // =========================================================================
+    const STORAGE_KEY = 'zijing_v2_state';
+    const BOX_INTERVALS = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
+
+    function todayISO(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            stories: Array.isArray(parsed.stories) && parsed.stories.length ? parsed.stories : [STARTER_STORY],
+            activeStoryId: parsed.activeStoryId || STARTER_STORY.id,
+            vocab: parsed.vocab || {},
+            flaggedChars: Array.isArray(parsed.flaggedChars) ? parsed.flaggedChars : [],
+            charPool: parsed.charPool || CLEAN_DEFAULT_POOL,
+            apiKey: parsed.apiKey || '',
+            apiModel: parsed.apiModel || 'gemini-2.5-flash',
+            prefs: {
+              fontSize: parsed.prefs?.fontSize || 'md',
+              highlightCompounds: parsed.prefs?.highlightCompounds !== false,
+              showEnglish: Boolean(parsed.prefs?.showEnglish)
+            }
+          };
+        }
+      } catch (e) {
+        console.warn('Could not load v2 state, using defaults.', e);
+      }
+      return {
+        stories: [STARTER_STORY],
+        activeStoryId: STARTER_STORY.id,
+        vocab: {},
+        flaggedChars: [],
+        charPool: CLEAN_DEFAULT_POOL,
+        apiKey: '',
+        apiModel: 'gemini-2.5-flash',
+        prefs: {
+          fontSize: 'md',
+          highlightCompounds: true,
+          showEnglish: false
+        }
+      };
+    }
+
+    let appState = loadAppState();
+
+    function saveAppState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Storage full—please export a backup.');
+      }
+    }
+
+    const uiState = {
+      currentNav: 'library',
+      srsSubTab: 'compounds',
+      srsFilter: 'due',
+      srsSearch: '',
+      genMode: 'api',
+      activeToken: null,
+      activeEl: null,
+      tappedWordsThisSession: new Set(),
+      totalWordTokensInStory: 0,
+      isReadingAloud: false
+    };
+
+    // =========================================================================
+    // 4. DETERMINISTIC CHARACTER VALIDATOR & RANK LOOKUP
+    // =========================================================================
+    function getCharRank(ch) {
+      const idx = appState.charPool.indexOf(ch);
+      return idx >= 0 ? idx + 1 : null;
+    }
+
+    function validateChineseText(text) {
+      const allowed = new Set(appState.charPool);
+      const straySet = new Set();
+      const uniqueSet = new Set();
+      let totalChars = 0;
+
+      for (const ch of String(text || '')) {
+        if (/[\u4e00-\u9fff]/.test(ch)) {
+          totalChars++;
+          uniqueSet.add(ch);
+          if (!allowed.has(ch)) {
+            straySet.add(ch);
+          }
+        }
+      }
+
+      const strayChars = Array.from(straySet);
+      return {
+        valid: strayChars.length === 0,
+        strayChars,
+        totalChars,
+        uniqueChars: uniqueSet.size
+      };
+    }
+
+    function getStoryPlainText(story) {
+      const title = story.title || '';
+      const body = (story.paragraphs || [])
+        .map(p => (p.tokens || []).map(tok => tok.t || '').join(''))
+        .join('');
+      const comp = (story.comprehension || []).map(c => (c.q || '') + (c.aZh || '')).join('');
+      return title + body + comp;
+    }
+
+    // Parse Jun Da tab-delimited CharFreq.txt / .tsv
+    function parseFrequencyFile(fileText, topN) {
+      const lines = String(fileText || '').split(/\r?\n/);
+      const seen = new Set();
+      let chars = '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('/*') || trimmed.startsWith('#')) continue;
+        const cols = trimmed.split('\t');
+        if (cols.length >= 2) {
+          const candidate = cols[1].trim();
+          const firstHanzi = Array.from(candidate).find(c => /[\u4e00-\u9fff]/.test(c));
+          if (firstHanzi && !seen.has(firstHanzi)) {
+            seen.add(firstHanzi);
+            chars += firstHanzi;
+            if (chars.length >= topN) break;
+          }
+        }
+      }
+      return chars;
+    }
+
+    // =========================================================================
+    // 5. SPEECH SYNTHESIS (zh-CN) & TOAST
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('toast-hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('toast-hidden'), 2400);
+    }
+
+    function speakChinese(text, onEnd = null) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech synthesis not supported on this browser.');
+        if (onEnd) onEnd();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = 0.9;
+      const voices = window.speechSynthesis.getVoices();
+      const zh = voices.find(v => v.lang && v.lang.toLowerCase().includes('zh-cn'))
+              || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('zh'));
+      if (zh) u.voice = zh;
+      u.onend = () => { if (onEnd) onEnd(); };
+      u.onerror = () => { if (onEnd) onEnd(); };
+      window.speechSynthesis.speak(u);
+    }
+
+    // =========================================================================
+    // 6. NAVIGATION
+    // =========================================================================
+    function switchNav(target) {
+      uiState.currentNav = target;
+      closeWordSheet();
+      if (uiState.isReadingAloud && target !== 'reader') {
+        window.speechSynthesis.cancel();
+        setReadingAloudUI(false);
+      }
+
+      document.querySelectorAll('.app-view').forEach(v => {
+        v.classList.toggle('hidden', v.id !== `view-${target}`);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === target;
+        btn.classList.toggle('text-accent', active);
+        btn.classList.toggle('text-muted', !active);
+        const span = btn.querySelector('span');
+        if (span) {
+          span.classList.toggle('font-semibold', active);
+          span.classList.toggle('font-medium', !active);
+        }
+      });
+
+      if (target === 'library') renderLibrary();
+      if (target === 'reader') renderReader();
+      if (target === 'srs') renderSRS();
+      if (target === 'generate') renderGenerateSettings();
+
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // =========================================================================
+    // 7. VIEW 1: LIBRARY
+    // =========================================================================
+    function getDueVocabList() {
+      const today = todayISO(0);
+      return Object.values(appState.vocab).filter(v => !v.nextDue || v.nextDue <= today);
+    }
+
+    function updateNavDueDot() {
+      const dueCount = getDueVocabList().length;
+      document.getElementById('nav-due-dot').classList.toggle('hidden', dueCount === 0);
+    }
+
+    function renderLibrary() {
+      document.getElementById('header-pool-badge').textContent = `Top ${appState.charPool.length.toLocaleString()}`;
+
+      const completedStories = appState.stories.filter(s => s.completed);
+      const dueWords = getDueVocabList();
+
+      document.getElementById('stat-stories-read').textContent = completedStories.length;
+      document.getElementById('stat-due-words').textContent = dueWords.length;
+
+      const rated = completedStories.filter(s => typeof s.lastTapRate === 'number');
+      document.getElementById('stat-avg-tap').textContent = rated.length > 0
+        ? `${(rated.reduce((acc, s) => acc + s.lastTapRate, 0) / rated.length).toFixed(1)}%`
+        : '—';
+
+      document.getElementById('lib-story-count').textContent =
+        `${appState.stories.length} ${appState.stories.length === 1 ? 'story' : 'stories'}`;
+
+      const listEl = document.getElementById('library-list');
+      listEl.innerHTML = '';
+
+      appState.stories.forEach(story => {
+        const validation = validateChineseText(getStoryPlainText(story));
+        const card = document.createElement('div');
+        card.className = 'bg-card border border-border rounded-2xl p-4 shadow-sm hover:border-accent-border transition cursor-pointer';
+
+        const statusBadge = story.completed
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sage text-sage-ink">Read${typeof story.lastTapRate === 'number' ? ` · ${story.lastTapRate.toFixed(1)}% taps` : ''}</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent-soft text-accent">Unread</span>`;
+
+        const validBadge = validation.valid
+          ? `<span class="text-[11px] text-sage-ink font-medium">✓ 0 strays · ${validation.totalChars} chars</span>`
+          : `<span class="text-[11px] text-accent font-medium">⚠ ${validation.strayChars.length} stray(s)</span>`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-paper border border-border text-muted">${story.genre || 'Story'}</span>
+                ${statusBadge}
+              </div>
+              <h3 class="font-serifSC text-lg font-bold text-ink truncate">${story.title}</h3>
+              <p class="text-xs text-muted truncate mt-0.5">${story.englishTitle || ''}</p>
+              <div class="mt-2 flex items-center gap-3">
+                ${validBadge}
+                <span class="text-[11px] text-subtle">${story.createdAt || ''}</span>
+              </div>
+            </div>
+            ${appState.stories.length > 1 ? `
+              <button type="button" class="lib-del-btn p-2 rounded-xl text-subtle hover:text-accent hover:bg-accent-soft transition shrink-0" data-id="${story.id}" title="Delete story" aria-label="Delete story">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            ` : ''}
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          appState.activeStoryId = story.id;
+          uiState.tappedWordsThisSession.clear();
+          saveAppState();
+          switchNav('reader');
+        });
+
+        const delBtn = card.querySelector('.lib-del-btn');
+        if (delBtn) {
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            appState.stories = appState.stories.filter(s => s.id !== story.id);
+            if (appState.activeStoryId === story.id) {
+              appState.activeStoryId = appState.stories[0]?.id || null;
+            }
+            saveAppState();
+            renderLibrary();
+            showToast('Story removed from library');
+          });
+        }
+
+        listEl.appendChild(card);
+      });
+
+      updateNavDueDot();
+    }
+
+    // =========================================================================
+    // 8. VIEW 2: INTERACTIVE READER
+    // =========================================================================
+    const FONT_SIZES = {
+      sm: 'text-lg',
+      md: 'text-xl',
+      lg: 'text-2xl'
+    };
+
+    function getActiveStory() {
+      return appState.stories.find(s => s.id === appState.activeStoryId) || appState.stories[0];
+    }
+
+    function updateTapRateUI() {
+      const count = uiState.tappedWordsThisSession.size;
+      const total = Math.max(1, uiState.totalWordTokensInStory);
+      const pct = (count / total) * 100;
+
+      document.getElementById('live-tap-count').textContent = count;
+      document.getElementById('live-tap-pct').textContent = `(${pct.toFixed(1)}%)`;
+
+      const pill = document.getElementById('tap-rate-pill');
+      pill.className = pct <= 2.5
+        ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-sage text-sage-ink border border-sage-border'
+        : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-accent-soft text-accent border border-accent-border';
+    }
+
+    function renderReader() {
+      const story = getActiveStory();
+      if (!story) return;
+
+      document.getElementById('reader-title').textContent = story.title;
+      document.getElementById('reader-en-title').textContent = story.englishTitle || '';
+      document.getElementById('reader-genre-badge').textContent = story.genre || 'Story';
+
+      const val = validateChineseText(getStoryPlainText(story));
+      const vBadge = document.getElementById('reader-valid-badge');
+      if (val.valid) {
+        vBadge.textContent = '0 Strays · Verified';
+        vBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sage text-sage-ink';
+      } else {
+        vBadge.textContent = `${val.strayChars.length} Stray: ${val.strayChars.join('')}`;
+        vBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent-soft text-accent';
+      }
+
+      document.getElementById('reader-completed-pill').classList.toggle('hidden', !story.completed);
+      syncReaderToolbarUI();
+
+      const bodyEl = document.getElementById('story-body');
+      bodyEl.innerHTML = '';
+      bodyEl.classList.toggle('highlight-compounds-on', appState.prefs.highlightCompounds);
+
+      const featuredSet = new Set(story.featuredCompounds || []);
+      let wordCount = 0;
+
+      (story.paragraphs || []).forEach(para => {
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-2';
+
+        const p = document.createElement('p');
+        p.className = `story-prose text-ink ${FONT_SIZES[appState.prefs.fontSize] || FONT_SIZES.md}`;
+        p.style.textIndent = '2em';
+
+        (para.tokens || []).forEach(tok => {
+          const text = tok.t || '';
+          const isHanzi = /[\u4e00-\u9fff]/.test(text);
+
+          if (!isHanzi) {
+            const sp = document.createElement('span');
+            sp.textContent = text;
+            sp.className = 'text-ink/80 select-none';
+            p.appendChild(sp);
+          } else {
+            wordCount++;
+            const sp = document.createElement('span');
+            sp.textContent = text;
+            sp.className = 'word-token';
+            sp.dataset.word = text;
+            sp.setAttribute('role', 'button');
+            sp.setAttribute('tabindex', '0');
+
+            if (tok.c || featuredSet.has(text)) sp.classList.add('is-compound');
+            if (appState.vocab[text]?.bookmarked) sp.classList.add('is-bookmarked');
+
+            sp.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openWordSheet(tok, sp);
+            });
+            p.appendChild(sp);
+          }
+        });
+
+        wrap.appendChild(p);
+
+        if (para.english) {
+          const en = document.createElement('p');
+          en.className = `reader-en-para text-xs sm:text-sm leading-relaxed text-muted bg-paper px-3.5 py-2.5 rounded-xl border border-border/70 ${appState.prefs.showEnglish ? '' : 'hidden'}`;
+          en.textContent = para.english;
+          wrap.appendChild(en);
+        }
+
+        bodyEl.appendChild(wrap);
+      });
+
+      uiState.totalWordTokensInStory = wordCount;
+      updateTapRateUI();
+
+      // Comprehension questions
+      const comps = story.comprehension || [];
+      document.getElementById('comp-count').textContent = comps.length;
+      const compBody = document.getElementById('comp-accordion-body');
+      compBody.innerHTML = '';
+
+      comps.forEach((item, i) => {
+        const div = document.createElement('div');
+        div.className = 'space-y-2 pb-3 border-b border-border/60 last:border-b-0 last:pb-0';
+        div.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <p class="font-serifSC text-base text-ink leading-relaxed"><span class="font-sans text-xs font-bold text-accent mr-1.5">Q${i + 1}</span>${item.q}</p>
+            <button type="button" class="comp-speak p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper shrink-0" data-text="${item.q}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              </svg>
+            </button>
+          </div>
+          <button type="button" class="comp-reveal px-3 py-1 rounded-lg text-xs font-medium bg-paper border border-border text-ink hover:bg-border/40 transition">Reveal Answer</button>
+          <div class="comp-ans hidden p-3 rounded-xl bg-paper border border-border/80 space-y-1">
+            <p class="font-serifSC text-sm text-ink font-medium">${item.aZh || ''}</p>
+            <p class="text-xs text-muted">${item.aEn || ''}</p>
+          </div>
+        `;
+        div.querySelector('.comp-speak').addEventListener('click', (e) => speakChinese(e.currentTarget.dataset.text));
+        const revBtn = div.querySelector('.comp-reveal');
+        const ansBox = div.querySelector('.comp-ans');
+        revBtn.addEventListener('click', () => {
+          const isHidden = ansBox.classList.contains('hidden');
+          ansBox.classList.toggle('hidden');
+          revBtn.textContent = isHidden ? 'Hide Answer' : 'Reveal Answer';
+        });
+        compBody.appendChild(div);
+      });
+    }
+
+    function syncReaderToolbarUI() {
+      document.querySelectorAll('.font-size-btn').forEach(btn => {
+        const active = btn.dataset.size === appState.prefs.fontSize;
+        btn.className = active
+          ? 'font-size-btn px-2 py-1 text-[11px] font-semibold rounded-lg bg-accent-soft text-accent'
+          : 'font-size-btn px-2 py-1 text-[11px] font-medium rounded-lg text-muted';
+      });
+
+      const compBtn = document.getElementById('btn-toggle-compounds');
+      compBtn.setAttribute('aria-pressed', String(appState.prefs.highlightCompounds));
+      compBtn.className = appState.prefs.highlightCompounds
+        ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border border-accent-border bg-accent-soft text-accent transition'
+        : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border border-border bg-card text-muted transition';
+
+      const enBtn = document.getElementById('btn-toggle-english');
+      enBtn.setAttribute('aria-pressed', String(appState.prefs.showEnglish));
+      enBtn.className = appState.prefs.showEnglish
+        ? 'inline-flex items-center px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border border-ink bg-ink text-paper transition'
+        : 'inline-flex items-center px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border border-border bg-card text-muted transition';
+    }
+
+    // =========================================================================
+    // 9. WORD INSPECTOR BOTTOM SHEET (with Jun Da Rank per Character)
+    // =========================================================================
+    function openWordSheet(tok, el) {
+      if (uiState.activeEl) uiState.activeEl.classList.remove('active-word');
+      uiState.activeToken = tok;
+      uiState.activeEl = el;
+      el.classList.add('active-word');
+
+      uiState.tappedWordsThisSession.add(tok.t);
+      updateTapRateUI();
+
+      document.getElementById('sheet-word').textContent = tok.t;
+      document.getElementById('sheet-pinyin').textContent = tok.p || '';
+      document.getElementById('sheet-meaning').textContent = tok.e || '(No definition provided)';
+
+      const bWrap = document.getElementById('sheet-breakdown-wrap');
+      if (tok.b) {
+        bWrap.classList.remove('hidden');
+        document.getElementById('sheet-breakdown').textContent = tok.b;
+      } else {
+        bWrap.classList.add('hidden');
+      }
+
+      updateSheetBookmarkUI();
+      renderSheetCharPills(tok.t);
+
+      document.getElementById('word-sheet').classList.remove('sheet-hidden');
+    }
+
+    function closeWordSheet() {
+      if (uiState.activeEl) uiState.activeEl.classList.remove('active-word');
+      uiState.activeToken = null;
+      uiState.activeEl = null;
+      document.getElementById('word-sheet').classList.add('sheet-hidden');
+    }
+
+    function updateSheetBookmarkUI() {
+      if (!uiState.activeToken) return;
+      const word = uiState.activeToken.t;
+      const isBm = Boolean(appState.vocab[word]?.bookmarked);
+      const btn = document.getElementById('sheet-bookmark');
+      const icon = document.getElementById('sheet-bm-icon');
+      const label = document.getElementById('sheet-bm-label');
+
+      if (isBm) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-accent-border bg-accent-soft text-accent transition';
+        icon.setAttribute('fill', 'currentColor');
+        label.textContent = 'Bookmarked (Box 1)';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-border bg-paper text-ink transition';
+        icon.setAttribute('fill', 'none');
+        label.textContent = 'Bookmark to SRS';
+      }
+    }
+
+    function renderSheetCharPills(word) {
+      const container = document.getElementById('sheet-char-pills');
+      container.innerHTML = '';
+      const chars = Array.from(new Set(Array.from(word).filter(c => /[\u4e00-\u9fff]/.test(c))));
+
+      chars.forEach(ch => {
+        const flagged = appState.flaggedChars.includes(ch);
+        const rank = getCharRank(ch);
+        const rankText = rank ? `#${rank}` : 'Out';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = flagged
+          ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-accent text-white transition'
+          : 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-paper border border-border text-ink hover:border-accent transition';
+        btn.innerHTML = `<span class="font-serifSC text-sm font-bold">${ch}</span><span class="text-[10px] opacity-80">${rankText}</span>`;
+        btn.title = flagged ? 'Remove from Characters to Review' : 'Flag for future stories';
+        btn.addEventListener('click', () => {
+          toggleFlagChar(ch);
+          renderSheetCharPills(word);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleBookmarkActiveWord() {
+      if (!uiState.activeToken) return;
+      const tok = uiState.activeToken;
+      const story = getActiveStory();
+      const existing = appState.vocab[tok.t];
+
+      if (existing && existing.bookmarked) {
+        existing.bookmarked = false;
+        showToast(`Unbookmarked "${tok.t}"`);
+      } else {
+        appState.vocab[tok.t] = {
+          word: tok.t,
+          pinyin: tok.p || existing?.pinyin || '',
+          breakdown: tok.b || existing?.breakdown || '',
+          meaning: tok.e || existing?.meaning || '',
+          box: 1,
+          nextDue: todayISO(1),
+          exposures: (existing?.exposures || 0) + (existing ? 0 : 1),
+          bookmarked: true,
+          source: story?.title || ''
+        };
+        showToast(`Bookmarked "${tok.t}" → SRS Box 1`);
+      }
+
+      saveAppState();
+      updateSheetBookmarkUI();
+      updateNavDueDot();
+
+      document.querySelectorAll(`.word-token[data-word="${CSS.escape(tok.t)}"]`).forEach(el => {
+        el.classList.toggle('is-bookmarked', Boolean(appState.vocab[tok.t]?.bookmarked));
+      });
+    }
+
+    function toggleFlagChar(ch) {
+      const idx = appState.flaggedChars.indexOf(ch);
+      if (idx >= 0) {
+        appState.flaggedChars.splice(idx, 1);
+        showToast(`Removed "${ch}" from Characters to Review`);
+      } else {
+        appState.flaggedChars.push(ch);
+        showToast(`Flagged "${ch}" for future stories`);
+      }
+      saveAppState();
+    }
+
+    function completeActiveStory() {
+      const story = getActiveStory();
+      if (!story) return;
+
+      const total = Math.max(1, uiState.totalWordTokensInStory);
+      const tapRate = (uiState.tappedWordsThisSession.size / total) * 100;
+
+      story.completed = true;
+      story.lastTapRate = Number(tapRate.toFixed(1));
+
+      const tokenMap = {};
+      (story.paragraphs || []).forEach(p => {
+        (p.tokens || []).forEach(tok => {
+          if (tok.t && !tokenMap[tok.t]) tokenMap[tok.t] = tok;
+        });
+      });
+
+      const featuredSet = new Set(story.featuredCompounds || []);
+      let promoted = 0;
+      let keptBox1 = 0;
+
+      Object.keys(tokenMap).forEach(word => {
+        const isFeatured = featuredSet.has(word);
+        const existing = appState.vocab[word];
+        if (!isFeatured && !existing) return;
+
+        const wasTapped = uiState.tappedWordsThisSession.has(word);
+        const wasBookmarked = Boolean(existing?.bookmarked);
+        const tok = tokenMap[word];
+
+        if (wasTapped || wasBookmarked) {
+          appState.vocab[word] = {
+            word,
+            pinyin: tok.p || existing?.pinyin || '',
+            breakdown: tok.b || existing?.breakdown || '',
+            meaning: tok.e || existing?.meaning || '',
+            box: 1,
+            nextDue: todayISO(BOX_INTERVALS[1]),
+            exposures: (existing?.exposures || 0) + 1,
+            bookmarked: wasBookmarked,
+            source: existing?.source || story.title
+          };
+          keptBox1++;
+        } else {
+          const nextBox = existing ? Math.min(5, (existing.box || 1) + 1) : 2;
+          appState.vocab[word] = {
+            word,
+            pinyin: tok.p || existing?.pinyin || '',
+            breakdown: tok.b || existing?.breakdown || '',
+            meaning: tok.e || existing?.meaning || '',
+            box: nextBox,
+            nextDue: todayISO(BOX_INTERVALS[nextBox]),
+            exposures: (existing?.exposures || 0) + 1,
+            bookmarked: false,
+            source: existing?.source || story.title
+          };
+          promoted++;
+        }
+      });
+
+      saveAppState();
+      document.getElementById('reader-completed-pill').classList.remove('hidden');
+      updateNavDueDot();
+      showToast(`Story logged! ${promoted} promoted, ${keptBox1} in Box 1.`);
+    }
+
+    // =========================================================================
+    // 10. VIEW 3: VOCAB SRS MANAGER
+    // =========================================================================
+    function renderSRS() {
+      const allVocab = Object.values(appState.vocab);
+      document.getElementById('srs-comp-total').textContent = allVocab.length;
+      document.getElementById('srs-char-total').textContent = appState.flaggedChars.length;
+
+      document.getElementById('srs-panel-compounds').classList.toggle('hidden', uiState.srsSubTab !== 'compounds');
+      document.getElementById('srs-panel-chars').classList.toggle('hidden', uiState.srsSubTab !== 'chars');
+
+      const today = todayISO(0);
+      const q = uiState.srsSearch.trim().toLowerCase();
+
+      const filtered = allVocab.filter(v => {
+        if (uiState.srsFilter === 'due' && v.nextDue && v.nextDue > today) return false;
+        if (['1', '2', '3', '4', '5'].includes(uiState.srsFilter) && String(v.box) !== uiState.srsFilter) return false;
+        if (q) {
+          const hay = `${v.word} ${v.pinyin} ${v.meaning} ${v.breakdown}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => (a.box - b.box) || (a.nextDue || '').localeCompare(b.nextDue || ''));
+
+      const listEl = document.getElementById('srs-compounds-list');
+      listEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-card border border-dashed border-border rounded-2xl p-8 text-center">
+            <p class="text-sm font-medium text-ink">No matching vocabulary</p>
+            <p class="text-xs text-muted mt-1">Bookmark words while reading or complete a story to populate your SRS queue.</p>
+          </div>
+        `;
+      } else {
+        filtered.forEach(item => {
+          const isDue = !item.nextDue || item.nextDue <= today;
+          const card = document.createElement('div');
+          card.className = 'bg-card border border-border rounded-2xl p-4 shadow-sm space-y-2.5';
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-baseline flex-wrap gap-2">
+                  <span class="font-serifSC text-xl font-bold text-ink">${item.word}</span>
+                  <span class="text-sm font-medium text-accent">${item.pinyin || ''}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isDue ? 'bg-accent-soft text-accent' : 'bg-sage text-sage-ink'}">
+                    Box ${item.box} · ${isDue ? 'Due' : item.nextDue}
+                  </span>
+                </div>
+                <p class="text-sm text-ink mt-1">${item.meaning || ''}</p>
+                ${item.breakdown ? `<p class="text-xs text-muted mt-0.5">${item.breakdown}</p>` : ''}
+              </div>
+              <button type="button" class="srs-speak p-2 rounded-xl bg-paper text-ink hover:bg-accent-soft hover:text-accent shrink-0" data-word="${item.word}" aria-label="Speak">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+              </button>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-border/60 text-xs">
+              <span class="text-muted">Exposures: ${item.exposures || 1}</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="srs-promote px-2.5 py-1 rounded-lg font-semibold bg-sage text-sage-ink hover:opacity-80 transition" data-word="${item.word}">+ Box</button>
+                <button type="button" class="srs-reset px-2.5 py-1 rounded-lg font-medium bg-paper border border-border text-muted hover:text-ink transition" data-word="${item.word}">Reset</button>
+                <button type="button" class="srs-del px-2 py-1 rounded-lg font-medium text-muted hover:text-accent transition" data-word="${item.word}">✕</button>
+              </div>
+            </div>
+          `;
+          listEl.appendChild(card);
+        });
+
+        listEl.querySelectorAll('.srs-speak').forEach(b => b.addEventListener('click', () => speakChinese(b.dataset.word)));
+        listEl.querySelectorAll('.srs-promote').forEach(b => b.addEventListener('click', () => {
+          const v = appState.vocab[b.dataset.word];
+          if (!v) return;
+          v.box = Math.min(5, (v.box || 1) + 1);
+          v.nextDue = todayISO(BOX_INTERVALS[v.box]);
+          saveAppState();
+          renderSRS();
+          updateNavDueDot();
+          showToast(`Promoted "${v.word}" to Box ${v.box}`);
+        }));
+        listEl.querySelectorAll('.srs-reset').forEach(b => b.addEventListener('click', () => {
+          const v = appState.vocab[b.dataset.word];
+          if (!v) return;
+          v.box = 1;
+          v.nextDue = todayISO(1);
+          saveAppState();
+          renderSRS();
+          updateNavDueDot();
+          showToast(`Reset "${v.word}" to Box 1`);
+        }));
+        listEl.querySelectorAll('.srs-del').forEach(b => b.addEventListener('click', () => {
+          delete appState.vocab[b.dataset.word];
+          saveAppState();
+          renderSRS();
+          updateNavDueDot();
+          showToast(`Removed "${b.dataset.word}"`);
+        }));
+      }
+
+      // Flagged single characters with Jun Da rank
+      const charsEl = document.getElementById('srs-chars-list');
+      charsEl.innerHTML = '';
+      if (appState.flaggedChars.length === 0) {
+        charsEl.innerHTML = `<p class="col-span-full text-center text-xs text-muted py-6">No characters flagged yet.</p>`;
+      } else {
+        appState.flaggedChars.forEach(ch => {
+          const rank = getCharRank(ch);
+          const item = document.createElement('div');
+          item.className = 'bg-card border border-border rounded-2xl p-3 flex items-center justify-between shadow-sm';
+          item.innerHTML = `
+            <div class="pl-1">
+              <span class="font-serifSC text-2xl font-bold text-ink">${ch}</span>
+              <span class="block text-[10px] font-medium text-muted">${rank ? `Rank #${rank}` : 'Outside pool'}</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" class="ch-speak p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper" data-ch="${ch}">🔊</button>
+              <button type="button" class="ch-del p-1.5 rounded-lg text-muted hover:text-accent hover:bg-accent-soft" data-ch="${ch}">✕</button>
+            </div>
+          `;
+          charsEl.appendChild(item);
+        });
+        charsEl.querySelectorAll('.ch-speak').forEach(b => b.addEventListener('click', () => speakChinese(b.dataset.ch)));
+        charsEl.querySelectorAll('.ch-del').forEach(b => b.addEventListener('click', () => {
+          toggleFlagChar(b.dataset.ch);
+          renderSRS();
+        }));
+      }
+    }
+
+    function exportAnkiCsv() {
+      const targets = Object.values(appState.vocab).filter(v => v.bookmarked || v.box <= 2);
+      if (targets.length === 0) {
+        showToast('No Box 1–2 or bookmarked words to export.');
+        return;
+      }
+      const esc = s => {
+        const str = String(s ?? '');
+        return (str.includes(',') || str.includes('"') || str.includes('\n'))
+          ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const header = ['Word', 'Pinyin', 'Breakdown', 'Meaning', 'Box', 'Source'].join(',');
+      const rows = targets.map(v => [
+        esc(v.word), esc(v.pinyin), esc(v.breakdown), esc(v.meaning), `Box ${v.box}`, esc(v.source)
+      ].join(','));
+      const csv = '\uFEFF' + [header, ...rows].join('\r\n');
+      downloadFile(csv, `zijing_anki_${todayISO(0)}.csv`, 'text/csv;charset=utf-8;');
+      showToast(`Exported ${targets.length} words to Anki CSV`);
+    }
+
+    // =========================================================================
+    // 11. VIEW 4: GENERATE & SETTINGS
+    // =========================================================================
+    function getNextStoryTargets() {
+      const dueCompounds = getDueVocabList()
+        .sort((a, b) => a.box - b.box)
+        .slice(0, 8)
+        .map(v => v.word);
+      const flaggedChars = appState.flaggedChars.slice(0, 6);
+      return { dueCompounds, flaggedChars };
+    }
+
+    function renderGenerateSettings() {
+      const { dueCompounds, flaggedChars } = getNextStoryTargets();
+      document.getElementById('gen-due-compounds-preview').textContent =
+        dueCompounds.length ? dueCompounds.join('、') : 'None due yet (will introduce fresh compounds)';
+      document.getElementById('gen-flagged-chars-preview').textContent =
+        flaggedChars.length ? flaggedChars.join('、') : 'None';
+
+      document.getElementById('api-key-input').value = appState.apiKey || '';
+      document.getElementById('api-model-select').value = appState.apiModel || 'gemini-2.5-flash';
+
+      const len = appState.charPool.length;
+      document.getElementById('pool-char-count').textContent = len.toLocaleString();
+      document.getElementById('pool-range-preview').textContent =
+        len > 0 ? `#1 ${appState.charPool[0]} … #${len} ${appState.charPool[len - 1]}` : 'Empty';
+      document.getElementById('pool-textarea').value = appState.charPool;
+    }
+
+    function buildStoryPrompt(retryStrayChars = []) {
+      const genreSel = document.getElementById('gen-genre').value;
+      const customTopic = document.getElementById('gen-custom-topic').value.trim();
+      const genre = (genreSel === 'Custom' && customTopic) ? customTopic : genreSel;
+      const length = document.getElementById('gen-length').value;
+      const { dueCompounds, flaggedChars } = getNextStoryTargets();
+
+      let retryNote = '';
+      if (retryStrayChars.length > 0) {
+        retryNote = `\nCRITICAL CORRECTION: Your previous draft used these FORBIDDEN characters outside the allowed pool: [ ${retryStrayChars.join('、')} ]. You MUST replace every single one of those characters using ONLY characters from the allowed pool.\n`;
+      }
+
+      return `You are a Chinese language author. Write a natural, coherent Mandarin story (~${length} Chinese characters) on the theme: "${genre}".
+
+STRICT CHARACTER RULE:
+Every single Chinese character in the title, story paragraphs, and comprehension questions MUST come strictly from this exact allowed character pool (${appState.charPool.length} characters):
+${appState.charPool}
+Standard Chinese punctuation (，。？！：“”、) is allowed. Do NOT use any Chinese character outside the list above.
+${retryNote}
+SPACED REPETITION TARGETS:
+- Weave in these due SRS compound words naturally if possible: ${dueCompounds.length ? dueCompounds.join('、') : '(none due — pick 10-12 useful intermediate compounds from the pool)'}
+- Recycle these flagged characters if possible: ${flaggedChars.length ? flaggedChars.join('、') : '(none)'}
+- Also include 6-10 other natural intermediate compound words built strictly from the allowed pool.
+
+OUTPUT FORMAT:
+Return ONLY valid JSON (no markdown fences, no commentary) matching this exact schema:
+{
+  "title": "Chinese title",
+  "englishTitle": "English title",
+  "genre": "${genre}",
+  "featuredCompounds": ["词1", "词2"],
+  "paragraphs": [
+    {
+      "english": "Natural English translation of this paragraph",
+      "tokens": [
+        { "t": "今天", "p": "jīn tiān", "e": "today", "b": "今(present)+天(day)", "c": false },
+        { "t": "，" }
+      ]
+    }
+  ],
+  "comprehension": [
+    { "q": "Chinese question", "aZh": "Chinese answer", "aEn": "English answer" }
+  ]
+}
+Mark featured compound tokens with "c": true. Punctuation tokens only need { "t": "。" }.`;
+    }
+
+    function parseStoryJsonResponse(rawText) {
+      let cleaned = String(rawText || '').trim();
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const obj = JSON.parse(cleaned);
+      if (!obj.title || !Array.isArray(obj.paragraphs) || obj.paragraphs.length === 0) {
+        throw new Error('JSON is missing required "title" or "paragraphs" array.');
+      }
+      return {
+        id: 'story-' + Date.now(),
+        createdAt: todayISO(0),
+        title: obj.title,
+        englishTitle: obj.englishTitle || '',
+        genre: obj.genre || document.getElementById('gen-genre').value,
+        completed: false,
+        lastTapRate: null,
+        featuredCompounds: Array.isArray(obj.featuredCompounds) ? obj.featuredCompounds : [],
+        paragraphs: obj.paragraphs,
+        comprehension: Array.isArray(obj.comprehension) ? obj.comprehension : []
+      };
+    }
+
+    function setStatusBox(id, type, html) {
+      const box = document.getElementById(id);
+      box.classList.remove('hidden');
+      if (type === 'ok') {
+        box.className = 'rounded-xl p-3 text-xs border bg-sage border-sage-border text-sage-ink';
+      } else if (type === 'warn') {
+        box.className = 'rounded-xl p-3 text-xs border bg-accent-soft border-accent-border text-accent';
+      } else {
+        box.className = 'rounded-xl p-3 text-xs border bg-paper border-border text-ink';
+      }
+      box.innerHTML = html;
+    }
+
+    async function callGeminiAPI(prompt) {
+      const key = appState.apiKey.trim();
+      const model = appState.apiModel || 'gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.7
+          }
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Empty response from Gemini API.');
+      return text;
+    }
+
+    async function handleApiGenerate() {
+      if (!appState.apiKey.trim()) {
+        setStatusBox('api-status-box', 'warn', 'Please enter and save your Gemini API key first.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-api-generate');
+      const spinner = document.getElementById('api-gen-spinner');
+      const label = document.getElementById('api-gen-label');
+
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+      label.textContent = 'Generating story...';
+
+      try {
+        let story = null;
+        let validation = null;
+        let strayChars = [];
+
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          setStatusBox(
+            'api-status-box',
+            'info',
+            attempt === 1
+              ? 'Generating story with Gemini...'
+              : `Stray characters found (${strayChars.join('、')}). Auto-retrying (${attempt - 1}/2)...`
+          );
+
+          const prompt = buildStoryPrompt(strayChars);
+          const raw = await callGeminiAPI(prompt);
+          story = parseStoryJsonResponse(raw);
+          validation = validateChineseText(getStoryPlainText(story));
+
+          if (validation.valid) break;
+          strayChars = validation.strayChars;
+        }
+
+        appState.stories.unshift(story);
+        appState.activeStoryId = story.id;
+        uiState.tappedWordsThisSession.clear();
+        saveAppState();
+
+        if (validation.valid) {
+          setStatusBox('api-status-box', 'ok', `<strong>✓ 0 Strays Verified!</strong> (${validation.totalChars} chars). Opening "${story.title}"...`);
+        } else {
+          setStatusBox('api-status-box', 'warn', `Saved "${story.title}" with ${validation.strayChars.length} remaining stray char(s): <strong>${validation.strayChars.join('、')}</strong>.`);
+        }
+
+        setTimeout(() => switchNav('reader'), 900);
+      } catch (err) {
+        setStatusBox('api-status-box', 'warn', `Generation failed: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+        label.textContent = 'Generate & Validate Story';
+      }
+    }
+
+    function handleManualImport() {
+      const raw = document.getElementById('manual-json-input').value.trim();
+      if (!raw) {
+        setStatusBox('manual-status-box', 'warn', 'Paste the JSON response from your AI chat first.');
+        return;
+      }
+
+      try {
+        const story = parseStoryJsonResponse(raw);
+        const validation = validateChineseText(getStoryPlainText(story));
+
+        appState.stories.unshift(story);
+        appState.activeStoryId = story.id;
+        uiState.tappedWordsThisSession.clear();
+        saveAppState();
+
+        document.getElementById('manual-json-input').value = '';
+
+        if (validation.valid) {
+          setStatusBox('manual-status-box', 'ok', `<strong>✓ 0 Strays Verified!</strong> Imported "${story.title}". Opening Reader...`);
+        } else {
+          setStatusBox('manual-status-box', 'warn', `Imported "${story.title}", but found ${validation.strayChars.length} stray char(s): <strong>${validation.strayChars.join('、')}</strong>.`);
+        }
+
+        setTimeout(() => switchNav('reader'), 900);
+      } catch (err) {
+        setStatusBox('manual-status-box', 'warn', `Invalid JSON: ${err.message}`);
+      }
+    }
+
+    // =========================================================================
+    // 12. CLIPBOARD & FILE DOWNLOAD HELPERS
+    // =========================================================================
+    function copyTextToClipboard(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Could not copy automatically.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION & EVENT LISTENERS
+    // =========================================================================
+    function setReadingAloudUI(active) {
+      uiState.isReadingAloud = active;
+      document.getElementById('icon-play').classList.toggle('hidden', active);
+      document.getElementById('icon-stop').classList.toggle('hidden', !active);
+      document.getElementById('read-aloud-label').textContent = active ? 'Stop' : 'Listen';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Bottom nav
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchNav(btn.dataset.nav));
+      });
+
+      document.getElementById('btn-lib-new-story').addEventListener('click', () => switchNav('generate'));
+
+      // Reader toolbar
+      document.querySelectorAll('.font-size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.prefs.fontSize = btn.dataset.size;
+          saveAppState();
+          syncReaderToolbarUI();
+          document.querySelectorAll('.story-prose').forEach(p => {
+            p.className = `story-prose text-ink ${FONT_SIZES[appState.prefs.fontSize]}`;
+          });
+        });
+      });
+
+      document.getElementById('btn-toggle-compounds').addEventListener('click', () => {
+        appState.prefs.highlightCompounds = !appState.prefs.highlightCompounds;
+        saveAppState();
+        syncReaderToolbarUI();
+        document.getElementById('story-body').classList.toggle('highlight-compounds-on', appState.prefs.highlightCompounds);
+      });
+
+      document.getElementById('btn-toggle-english').addEventListener('click', () => {
+        appState.prefs.showEnglish = !appState.prefs.showEnglish;
+        saveAppState();
+        syncReaderToolbarUI();
+        document.querySelectorAll('.reader-en-para').forEach(el => {
+          el.classList.toggle('hidden', !appState.prefs.showEnglish);
+        });
+      });
+
+      document.getElementById('btn-read-aloud').addEventListener('click', () => {
+        if (uiState.isReadingAloud) {
+          window.speechSynthesis.cancel();
+          setReadingAloudUI(false);
+        } else {
+          const story = getActiveStory();
+          const fullText = story.title + '。' +
+            (story.paragraphs || []).map(p => (p.tokens || []).map(t => t.t).join('')).join(' ');
+          setReadingAloudUI(true);
+          speakChinese(fullText, () => setReadingAloudUI(false));
+        }
+      });
+
+      document.getElementById('btn-toggle-comp').addEventListener('click', () => {
+        const body = document.getElementById('comp-accordion-body');
+        const chev = document.getElementById('comp-chevron');
+        const hidden = body.classList.toggle('hidden');
+        chev.style.transform = hidden ? '' : 'rotate(180deg)';
+      });
+
+      document.getElementById('btn-complete-story').addEventListener('click', completeActiveStory);
+
+      // Word Sheet
+      document.getElementById('sheet-close').addEventListener('click', closeWordSheet);
+      document.getElementById('sheet-speak').addEventListener('click', () => {
+        if (uiState.activeToken) speakChinese(uiState.activeToken.t);
+      });
+      document.getElementById('sheet-bookmark').addEventListener('click', toggleBookmarkActiveWord);
+
+      // SRS controls
+      document.querySelectorAll('.srs-subtab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          uiState.srsSubTab = btn.dataset.srstab;
+          document.querySelectorAll('.srs-subtab').forEach(b => {
+            const active = b.dataset.srstab === uiState.srsSubTab;
+            b.className = active
+              ? 'srs-subtab py-2 rounded-lg text-xs font-semibold bg-card text-ink shadow-sm transition'
+              : 'srs-subtab py-2 rounded-lg text-xs font-medium text-muted transition';
+          });
+          renderSRS();
+        });
+      });
+
+      document.querySelectorAll('.srs-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          uiState.srsFilter = btn.dataset.filter;
+          document.querySelectorAll('.srs-filter-btn').forEach(b => {
+            const active = b.dataset.filter === uiState.srsFilter;
+            b.className = active
+              ? 'srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent text-white'
+              : 'srs-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-card border border-border text-muted';
+          });
+          renderSRS();
+        });
+      });
+
+      document.getElementById('srs-search').addEventListener('input', (e) => {
+        uiState.srsSearch = e.target.value;
+        renderSRS();
+      });
+
+      document.getElementById('btn-add-char').addEventListener('click', () => {
+        const input = document.getElementById('input-add-char');
+        const chars = Array.from(input.value).filter(c => /[\u4e00-\u9fff]/.test(c));
+        if (chars.length === 0) {
+          showToast('Enter a Chinese character.');
+          return;
+        }
+        chars.forEach(c => {
+          if (!appState.flaggedChars.includes(c)) appState.flaggedChars.push(c);
+        });
+        input.value = '';
+        saveAppState();
+        renderSRS();
+        showToast(`Added ${chars.join('、')} to Characters to Review`);
+      });
+
+      document.getElementById('btn-export-anki').addEventListener('click', exportAnkiCsv);
+
+      // Generate & Settings controls
+      document.getElementById('gen-genre').addEventListener('change', (e) => {
+        document.getElementById('gen-custom-wrap').classList.toggle('hidden', e.target.value !== 'Custom');
+      });
+
+      document.querySelectorAll('.gen-mode-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          uiState.genMode = btn.dataset.genmode;
+          document.querySelectorAll('.gen-mode-tab').forEach(b => {
+            const active = b.dataset.genmode === uiState.genMode;
+            b.className = active
+              ? 'gen-mode-tab py-2 rounded-lg text-xs font-semibold bg-card text-ink shadow-sm transition'
+              : 'gen-mode-tab py-2 rounded-lg text-xs font-medium text-muted transition';
+          });
+          document.getElementById('gen-panel-api').classList.toggle('hidden', uiState.genMode !== 'api');
+          document.getElementById('gen-panel-manual').classList.toggle('hidden', uiState.genMode !== 'manual');
+        });
+      });
+
+      document.getElementById('btn-save-apikey').addEventListener('click', () => {
+        appState.apiKey = document.getElementById('api-key-input').value.trim();
+        saveAppState();
+        showToast('API key saved locally.');
+      });
+
+      document.getElementById('api-model-select').addEventListener('change', (e) => {
+        appState.apiModel = e.target.value;
+        saveAppState();
+      });
+
+      document.getElementById('btn-api-generate').addEventListener('click', handleApiGenerate);
+
+      document.getElementById('btn-copy-prompt').addEventListener('click', () => {
+        copyTextToClipboard(buildStoryPrompt(), 'Story prompt copied! Paste into Gemini.');
+      });
+      document.getElementById('btn-import-json-story').addEventListener('click', handleManualImport);
+
+      // Upload Frequency File (.txt / .tsv)
+      document.getElementById('input-upload-freq').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const topN = Number(document.getElementById('upload-top-n').value) || 1000;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const parsedPool = parseFrequencyFile(reader.result, topN);
+          const statusEl = document.getElementById('upload-freq-status');
+          if (parsedPool.length < 50) {
+            statusEl.textContent = 'Could not parse tab-delimited characters from this file.';
+            statusEl.className = 'text-[11px] font-medium text-accent';
+            statusEl.classList.remove('hidden');
+            return;
+          }
+          appState.charPool = parsedPool;
+          saveAppState();
+          renderGenerateSettings();
+          statusEl.textContent = `✓ Loaded ${parsedPool.length} characters from ${file.name} (#1 ${parsedPool[0]} … #${parsedPool.length} ${parsedPool[parsedPool.length - 1]}).`;
+          statusEl.className = 'text-[11px] font-medium text-sage-ink';
+          statusEl.classList.remove('hidden');
+          showToast(`Loaded Top ${parsedPool.length} characters!`);
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Character Pool Inspector
+      document.getElementById('btn-toggle-pool-editor').addEventListener('click', () => {
+        document.getElementById('pool-editor-wrap').classList.toggle('hidden');
+      });
+
+      document.getElementById('pool-search-input').addEventListener('input', (e) => {
+        const ch = e.target.value.trim();
+        const resEl = document.getElementById('pool-search-result');
+        if (!ch) { resEl.textContent = ''; return; }
+        const firstHanzi = Array.from(ch).find(c => /[\u4e00-\u9fff]/.test(c));
+        if (!firstHanzi) { resEl.textContent = 'Enter Hanzi'; return; }
+        const rank = getCharRank(firstHanzi);
+        if (rank) {
+          resEl.textContent = `✓ Rank #${rank}`;
+          resEl.className = 'self-center text-xs font-semibold text-sage-ink px-2';
+        } else {
+          resEl.textContent = '✕ Not in pool';
+          resEl.className = 'self-center text-xs font-semibold text-accent px-2';
+        }
+      });
+
+      document.getElementById('btn-save-pool').addEventListener('click', () => {
+        const cleaned = extractUniqueHanzi(document.getElementById('pool-textarea').value);
+        if (cleaned.length < 10) {
+          showToast('Character pool is too short.');
+          return;
+        }
+        appState.charPool = cleaned;
+        saveAppState();
+        renderGenerateSettings();
+        showToast(`Saved pool (${cleaned.length} unique characters).`);
+      });
+
+      document.getElementById('btn-reset-pool').addEventListener('click', () => {
+        appState.charPool = CLEAN_DEFAULT_POOL;
+        saveAppState();
+        renderGenerateSettings();
+        showToast('Reset to exact Jun Da Top 1,000.');
+      });
+
+      // Backup & Restore
+      document.getElementById('btn-export-backup').addEventListener('click', () => {
+        downloadFile(JSON.stringify(appState, null, 2), `zijing_backup_${todayISO(0)}.json`, 'application/json');
+        showToast('Backup file downloaded.');
+      });
+
+      document.getElementById('input-import-backup').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (!Array.isArray(data.stories)) throw new Error('Invalid backup format.');
+            appState = { ...appState, ...data };
+            saveAppState();
+            renderLibrary();
+            renderGenerateSettings();
+            showToast('Backup restored successfully!');
+          } catch (err) {
+            showToast('Could not import backup file.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+
+      switchNav('library');
+    });
+  </script>
+</body>
+</html>
